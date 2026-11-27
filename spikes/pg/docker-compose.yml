@@ -1,0 +1,20 @@
+# Week 0 spike database: Postgres 17 + pgvector, local only.
+# Start: docker compose -f spikes/pg/docker-compose.yml up -d     Stop: ... down   (add -v to wipe the data)
+# Port 5435 because 5432-5434 are taken on this Mac. The password is a local dev default, not a secret.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: spike
+      POSTGRES_PASSWORD: spike
+      POSTGRES_DB: rag
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - spike_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spike -d rag"]
+      interval: 2s
+      retries: 30
+volumes:
+  spike_pg:
