@@ -9,6 +9,7 @@ Guardrails: a hard usage limit is set in the provider dashboard **and** the in-a
 |---|---|---|---|---|---|---|---|---|---|
 | — | — | — | — | — | — | — | 0.00 | 0.00 | — |
 | 2026-11-16 | OpenAI | text-embedding-3-small | Day 3: embed corpus with 3 chunkers + 20 golden questions x3 | 25 batches | ~1,471,000 (estimate from tiktoken) | — | ~0.029 | ~0.029 | user, in chat ("Yes, run it") |
+| 2026-11-22 | OpenAI | text-embedding-3-small | Day 4: embed the 20 golden questions once (cached in spikes/out/emb/queries__openai-3-small.json) | 1 | 195 (API usage) | — | ~0.000004 | ~0.029 | user, in chat ("Yes, run it") |
 
 ## Prices used (verify before each paid run)
 | Date checked | Model | $/M input | $/M output | Source |

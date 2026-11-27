@@ -61,3 +61,18 @@
 - **Blockers:** none.
 - **Risks:** 14 scored questions (one = 0.07): conclusions re-checked on 60. Unanswerables score like answerables on similarity alone (q14), so Day 5 needs more than a threshold. Scanned questions use the truth text, not OCR output (no OCR-in-the-loop until build week 1).
 - **Spend:** ~$0.03 (OpenAI embeddings, approved; ledger updated). Total ~$0.03.
+
+## 2026-11-17 → 2026-11-27 (Week 0, Day 4: retrieval)
+- **Hours:** more than two days of work (> 8 h; exact hours not tracked)
+- **Done:**
+  - Postgres 17 + pgvector in Docker (`spikes/pg/docker-compose.yml`, port 5435); 3,405 heading_aware chunks loaded with the cached Day 3 OpenAI embeddings (`spikes/pg_index.py`). Vector search in Postgres = Day 3 number (0.57): the move changed nothing.
+  - Found F25 on load: emojis come out of pdfium as NUL, which Postgres refuses.
+  - Predict: q13 for keyword (right); q10 for vector (wrong: the question never mentions a time, I compared against my answer instead of the chunk).
+  - Wrote keyword (FTS), vector (pgvector), RRF and hybrid search myself (`spikes/search.py`); review caught `fetchAll`, rows vs ids, the wrong column and name shadowing.
+  - Break-it: AND keyword search returned nothing for 5/14 questions and made hybrid worse than vector (F26). Chose OR; keyword 0.43 → 0.57, hybrid 0.50 → 0.64. Predicted keyword recall 1.0 (wrong: OR finds candidates, ranking decides the top 5); predicted hybrid > vector (right, by one question).
+  - Wrote the rerank step (`spikes/rerank.py`); review caught that it only reranked the top 10. Rule set before measuring: bge must find ≥ 2 more questions and stay under ~1 s. Result: MiniLM on 20 candidates = recall@5 0.79, MRR 0.73, p95 0.68 s; bge same recall, worse MRR, 10 s (F27). ADR-018. ADR-017's switch rule not triggered (0.79 > 0.71, not like-for-like).
+  - Drill 4 ("11 of 14 = 1 in 5 wrong? why not a better model?"): good on side-by-side reading; skipped the scary half, no numbers, "verifier" overclaims. Model answer in `docs/client-cheatsheet.md`.
+- **Next:** Day 5 (grounded generation, citations, abstain thresholds, query rewriting for q19). Carried over from Day 4: neighbour expansion for multi_chunk (q06, q13); try `ts_rank_cd`; run fixed_512 through hybrid + rerank for a like-for-like check.
+- **Blockers:** none. Docker Desktop must be running before the spike database (`docker compose -f spikes/pg/docker-compose.yml up -d --wait`).
+- **Risks:** rerank latency on the 2-vCPU VM is unmeasured (Mac p95 0.68 s); 14 scored questions, so 50 vs 20 candidates is a direction, not proof.
+- **Spend:** ~$0.000004 (20 query embeddings, approved; ledger updated). Total ~$0.03.

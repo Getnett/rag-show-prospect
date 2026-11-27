@@ -94,6 +94,25 @@ Setup: Mac (Apple Silicon, CPU), fastembed, cosine top-10, scoring by evidence t
 ## Retrieval (Day 4)
 | Date | Retriever | Reranker | Golden set | recall@5 | MRR@10 | Rerank p50 / p95 (20 / 50 passages) | Hardware | Notes |
 |---|---|---|---|---|---|---|---|---|
+| 2026-11-22 | keyword FTS, AND (`plainto_tsquery`) | — | g20-v1 (14) | 0.43 | 0.35 | — | Mac M2 Max | **0 results on 5/14 questions**: every word must match ("bring" in q13) |
+| 2026-11-22 | vector (pgvector, exact cosine) | — | g20-v1 (14) | 0.57 | 0.52 | — | same | = Day 3 heading_aware × OpenAI: moving the index into Postgres changed nothing |
+| 2026-11-22 | hybrid RRF (k=60, 50+50), keyword AND | — | g20-v1 (14) | 0.50 | 0.53 | — | same | **worse than vector**: keyword junk (q18) pushes a correct vector hit to rank 7 |
+| 2026-11-25 | keyword FTS, OR (`&` → `\|`), `ts_rank` | — | g20-v1 (14) | 0.57 | 0.45 | — | same | never empty now, but 485–1,152 matches per question: ranking decides |
+| 2026-11-25 | hybrid RRF, keyword OR | — | g20-v1 (14) | 0.64 | 0.57 | — | same | +q09 (keyword finds "AI assistant", vector had rank 7) |
+| 2026-11-27 | hybrid RRF → rerank 50 | ms-marco-MiniLM-L-6-v2 (80 MB) | g20-v1 (14) | 0.79 | 0.69 | 510 / 720 ms (20) · 1,328 / 2,281 ms (50) | same | +q05, +q10 (table row found via heading path); multi_chunk 0.33, table 1.00 |
+| 2026-11-27 | hybrid RRF → rerank 50 | bge-reranker-base (1 GB) | g20-v1 (14) | 0.79 | 0.56 | 3,602 / 4,093 ms (20) · 9,869 / 11,837 ms (50) | same | same questions as MiniLM, worse ranking, ~7× slower: **fails the pre-set rule** |
+| 2026-11-27 | **hybrid RRF → rerank 20** | **MiniLM-L-6** | g20-v1 (14) | **0.79** | **0.73** | end-to-end p50 531 / p95 681 ms | same | **chosen** (ADR-018): same recall as 50, better MRR, 3× faster |
+
+Setup: Postgres 17 + pgvector (`spikes/pg/docker-compose.yml`, port 5435), 3,405 heading_aware chunks with the cached Day 3 OpenAI embeddings (`spikes/pg_index.py`), no vector index (exact scan). Rerankers via fastembed/ONNX on CPU. Rerank times = model only (`day4_eval.py --bench`); the "end-to-end" row includes SQL. follow_up searched raw. Command: `uv run spikes/day4_eval.py --show-misses`. Query embeddings: 20 questions, 195 tokens, ~$0.000004, cached.
+
+**Findings:**
+- **AND keyword search breaks on real questions.** A visitor's question has filler words no chunk contains. OR fixes "nothing found" and creates "too much found": the ranking then does all the work.
+- **Hybrid only helps when the two lists fail on different questions.** With AND, keyword added junk and hybrid lost to vector (0.50 vs 0.57). With OR, it added the one question vector ranked 7th (q09).
+- **The reranker is the biggest single gain so far** (+2 questions, MRR 0.57 → 0.73). It reads question and chunk together, so a table row under "DESKTOP CLIENT > … configuration" matches "how often… notifications" (q10) where neither search could.
+- **More candidates is not better.** 50 → 20 kept recall, raised MRR (fewer distractors) and cut latency 3×. 14 questions: a direction, re-check on 60.
+- **The bigger reranker bought nothing here.** bge-reranker-base: 0 extra questions, lower MRR, 10 s p95, 1 GB of a 2 GB VM.
+- **ADR-017 switch rule:** heading_aware + hybrid + rerank 0.79 > fixed_512 + vector 0.71 → no switch. Caveat: fixed_512 hasn't been run through hybrid + rerank, so this is not like-for-like.
+- **Still missed:** q06, q13 (multi-part answers in separate chunks → neighbour expansion), q19 ("it" = previous question → query rewriting, Day 5).
 
 ## Generation, citations, abstain (Day 5)
 | Date | Model | Prompt version | Golden set | Faithfulness | Abstain P / R | TTFT p50 / p95 | $ / answer | Notes |

@@ -64,3 +64,27 @@ Evidence to point at:
 Traps to avoid:
 - Don't say fixed-size chunks "cause hallucinations". We haven't measured generation yet (Day 5). Say "the citation points at an arbitrary slice", which is true and visible.
 - Don't call fixed-size chunks "random". They're cut at fixed positions; the problem is that the positions ignore the content.
+
+### "11 of 14 means 1 in 5 customers gets a wrong answer? And why pay for a reranker instead of a better AI model?"
+*Drill 2026-11-27. Status: **measured** in Day 4 (`docs/experiments.md`, ADR-018). The "miss → I don't know" part is **designed, not built** (Day 5 abstain).*
+
+My first answer: only the second half. The reranker reads the question and each passage side by side, so the LLM gets the passages that actually answer; keyword search chases repeated words and vector search grabs look-alike topics; the reranker is "like a human verifier". Right on the core idea. It skipped the scarier first question, used search jargon a client doesn't need, gave no numbers or costs, and "verifier" overclaims.
+
+> "No. A missed passage isn't a wrong answer. When we don't find the passage, the bot is built to say 'I couldn't find that in your docs' and offer an email follow-up, not to guess. And we know exactly why the three misses happen: two answers are spread across several sections, and one is a follow-up like 'can *it* expire?', and both have fixes in progress. As for the model: even the best AI can only answer from what we hand it. If the right page isn't in front of it, a smarter model just writes a more convincing wrong answer. The reranker is a small model that runs on our own server, costs nothing per question and adds about half a second. It took us from 9 to 11 of 14 found. A bigger model would add cost to every answer and fix none of those."
+
+Why it works:
+- **Defuses the scary reading first:** a miss leads to "I don't know" plus escalation, not to a wrong answer.
+- **Shows the misses are understood:** named causes with named fixes, not bad luck.
+- **"Garbage in" in one sentence:** a better generator can't use a passage it never sees.
+- **Cost in the client's terms:** free per question, half a second; a bigger model costs on every answer.
+
+Evidence to point at:
+- recall@5: hybrid 0.64 → hybrid + MiniLM rerank 0.79 (9 → 11 of 14 questions); MRR 0.57 → 0.73.
+- Rerank p95 0.68 s on 20 candidates (Mac); local model, $0 per question.
+- Remaining misses: q06 and q13 (multi-part answers), q19 (follow-up pronoun).
+
+Traps to avoid:
+- Don't say "the reranker verifies" anything. It reorders passages by relevance; checking that the answer matches its source is the citation-verification step (Day 5).
+- Don't promise the miss becomes "I don't know" until the abstain threshold is built and measured (Day 5). Say "is built to", and keep it true.
+- Don't quote 14 questions as a success rate for real traffic. It's a small test set; the 60-question set comes before launch.
+- Skip the keyword-vs-vector internals unless the client asks. They want the outcome, not the mechanism.

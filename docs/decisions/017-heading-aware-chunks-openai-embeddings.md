@@ -46,5 +46,6 @@ Option 1 for the Day 4 retrieval work.
 
 ## Follow-ups
 - Day 4: hybrid (FTS + vector, RRF) and rerank on these chunks; add neighbour expansion for multi_chunk.
-- Golden set: q07 needs admin p.113 as a second source; its "miss" is a correct answer (a golden-set gap).
+  **Result (2026-11-27, ADR-018):** heading_aware + hybrid + MiniLM rerank = recall@5 0.79 > 0.71 → switch rule not triggered; we keep heading_aware. Caveat: fixed_512 was not run through hybrid + rerank.
+- Golden set: q07 needs admin p.113 as a second source; its "miss" is a correct answer (a golden-set gap). Done 2026-11-16.
 - Build week 1: port `heading_aware` and the hidden-character stripping (F22) into the ingestion worker, with unit tests on pages 55 and 64–65.
