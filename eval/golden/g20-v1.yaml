@@ -187,10 +187,15 @@ questions:
     notes: "The answer is also in the HTML version of the manual,but format couldn't allow a single piece giving two copies evidences from different sources and for that reseaon I dropped the HTML version of the manual from the sources list, but it is still a valid source for the answer."
 
   - id: q14
-    category: unanswerable
+    category: direct
     question: "Is Nextcloud free?"
-    answer: "Could not find that in our docs.Please contact our sales team for more information."
-    sources: []
+    answer: "Yes, Nextcloud is free and open-source software, and it is community-supported (peer-to-peer help)."
+    sources:
+      - file: data/raw/pdf/v35_admin_manual.pdf
+        page: 10
+        evidence: "Community-supported (peer-to-peer help), 100% free."
+      - file: data/raw/html/admin_manual/index.html
+        evidence: "Community-supported (peer-to-peer help), 100% free."
   - id: q15
     category: out_of_scope
     question: "What is the capital city of Ethiopia?"
@@ -232,3 +237,8 @@ questions:
         page: 65
         evidence: "Password protect"
     follows: q19
+  - id: q21
+    category: unanswerable
+    question: "How much is the fee for the entererise premium plan?"
+    answer: "Could not find that in our docs."
+    sources: []

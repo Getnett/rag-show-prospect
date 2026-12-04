@@ -88,3 +88,26 @@ Traps to avoid:
 - Don't promise the miss becomes "I don't know" until the abstain threshold is built and measured (Day 5). Say "is built to", and keep it true.
 - Don't quote 14 questions as a success rate for real traffic. It's a small test set; the 60-question set comes before launch.
 - Skip the keyword-vs-vector internals unless the client asks. They want the outcome, not the mechanism.
+
+### "Your bot shows citations. Doesn't that already prove the answer is correct?"
+*Drill 2026-12-04. Status: **measured on a small hand set** (citation check 10/10 on 10 cases, Day 5, `docs/experiments.md`). Not yet wired into the chat flow or measured on real labelled answers.*
+
+My first answer: "No." Search picks passages with similar wording that may not actually answer, and the LLM uses them anyway; so we run a second model, natural language inference, to check that the page really supports each sentence. Right on the core idea (similar ≠ supports, and a separate check is needed). But it blamed the search, while the real case was the AI adding a claim next to a correct citation; it used jargon ("vector similarity search", "natural language inference"); it gave no example; it said "100% confidence", which no check gives; and it didn't say what happens when a sentence fails.
+
+> "No, and that's exactly why we check them. A citation only shows where the AI *says* it got something. In testing, our bot answered 'Is Nextcloud free?' correctly and cited the right page, but in the same breath added 'Nextcloud is open-source software', and that page never says so. It looked perfectly sourced. So after every answer, a second small model rereads each sentence next to the page it cites and asks: does this page actually say that? If it doesn't, the sentence is flagged and the visitor is offered a human follow-up instead of an unverified claim. It catches every made-up claim in our test cases so far, and we keep measuring it on real conversations."
+
+Why it works:
+- **A concrete story** the client can repeat: correct answer, real citation, one extra claim the page never made.
+- **Plain words:** "rereads each sentence next to the page" instead of model names.
+- **Says what happens on failure:** flag plus human follow-up, which ties back to the escalation card.
+- **Honest scope:** "in our test cases so far" and "we keep measuring", not "100%".
+
+Evidence to point at:
+- gpt-oss-120b, prompt v4: "Nextcloud is open-source software [c2]"; c2 says "100% free" and "source code", never "open-source". NLI check: 0.20 → unsupported.
+- Citation check: 10/10 on hand cases, 4/4 unsupported claims caught (Claude-written cases, small set).
+
+Traps to avoid:
+- Don't say "100%" or "guaranteed". The check is a small model with its own errors (F31), measured on 10 cases.
+- Don't blame retrieval for this one. The page was right; the AI added something. Different failure, different fix.
+- Don't name "NLI" or "entailment" unless asked. The client wants "it rereads the source", not the model family.
+- Don't claim the check is live in the product yet. Today it's a tested component; say "is built to" until it's wired in.

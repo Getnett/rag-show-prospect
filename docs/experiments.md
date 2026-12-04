@@ -118,6 +118,44 @@ Setup: Postgres 17 + pgvector (`spikes/pg/docker-compose.yml`, port 5435), 3,405
 | Date | Model | Prompt version | Golden set | Faithfulness | Abstain P / R | TTFT p50 / p95 | $ / answer | Notes |
 |---|---|---|---|---|---|---|---|---|
 
+### Abstain signal (Day 5, part 1)
+| Date | Signal | Golden set | Answerable min / median | No-answer max | Misordered pairs | Notes |
+|---|---|---|---|---|---|---|
+| 2026-12-02 | vector top-1 cosine | g20-v1, q14 labelled unanswerable (14 / 6) | 0.433 / 0.620 | 0.581 (q14) | 10 / 84 | **superseded: q14 label was wrong** |
+| 2026-12-02 | MiniLM top-1 logit (20 hybrid candidates) | same | −3.63 / +5.97 | +6.85 (q14) | 13 / 84 | superseded, same reason |
+| 2026-12-03 | **vector top-1 cosine** | g20-v1, q14 relabelled answerable (15 / 5) | 0.433 / 0.616 | 0.496 (q17) | **4 / 75** | **chosen** (ADR-019). Off-topic 0.15–0.25; overlap only between 0.433 and 0.496 |
+| 2026-12-03 | MiniLM top-1 logit | same | −3.63 / +5.97 | +0.22 (q04) | 5 / 75 | table rows still low (q10 −0.30, q11 −1.00) |
+
+Bands (vector top-1, revised 2026-12-03): **< 0.35 abstain + email card · 0.35–0.55 answer + card · ≥ 0.55 answer.** On g20: hard abstain on q15, q16; all 5 no-answer questions abstain or get the card; 0 answerable refused; card also on 5 of 15 answerable (q06, q10, q11, q19, q20). Command: `uv run spikes/abstain_signal.py` (free).
+
+**Findings:**
+- **The first "lesson" was a label error.** q14 "Is Nextcloud free?" was labelled unanswerable, but the admin manual (p. 10) and the HTML intro say *"Community: … 100% free"*. The grounded-prompt run answered it correctly with citations, and reading the cited chunks exposed the wrong label. Both signals then separate far better (vector 10 → 4 misordered pairs).
+- **The reranker separates the ends, not the middle.** Great for off-topic (−8 to −11), but correct table rows score low, so it stays a ranking tool, not the confidence signal.
+- **The overlap zone is 0.433–0.496** (q11 answerable vs q04, q03, q17). The upper cut 0.55 leaves 0.054 above the highest no-answer question; re-tune on 60 questions and whenever the embedding model changes.
+
+### Grounded prompt (Day 5, part 2)
+| Date | Prompt | Model | Questions | Result | Notes |
+|---|---|---|---|---|---|
+| 2026-12-03 | grounded_v1 | Groq `openai/gpt-oss-20b` (free), temp 0, top 5 chunks | q14, q03, q17, q12 | q14 ✅ correct + cited · q03 ✅ "docs don't mention" · q17 ❌ listed the table of contents ("admin mode"), ran to 2,048 output tokens · q12 ✅ answer, one citation for two sentences | citations written as `【c2】` on q14: the `[cN]` checker found 0. Latency 0.5–2.6 s total (not TTFT) |
+| 2026-12-03 | grounded_v2 (+ per-sentence rule with an example, + decline mode changes / "list everything"; this text was later overwritten, not kept) | same | same | q14 ✅ answer, `[c2][c3]` now parsed, but first sentence uncited · q03 ✅ same · q17 ❌ still lists its 5 pages as "documents available" (427 tokens, was 2,048) · q12 ⚠️ `[c1] [c2]` still one group at the end | **the example in v2 is nearly q14's answer (test leakage) and adds "open-source", which no page says.** One run each, n = 4: a direction only |
+| 2026-12-03 | grounded_v3 (invented two-sentence citation example, "never group citations", square brackets only; decline rule still last) | same | same | q14 ✅ answer, but `[c1] [c2]` grouped at the end and **c1 is the "Welcome to Nextcloud" intro, which doesn't say it's free** · q03 ✅ same · q17 ❌ still lists its 5 pages · q12 ⚠️ three sentences, one `[c1]` | **no change on the two open problems.** Prompt wording has stopped moving them on this model |
+| 2026-12-03 | grounded_v4 (v3 + "square brackets only"; decline rule rewritten as "decline any request that doesn't need a page to answer", still last, no fixed sentence) | same | same | q14 ✅ answer, `[c1][c2]` grouped at the end, c1 again the intro page · q03 ✅ uses the prompt's own phrase "the docs don't explicitly state" · q17 ❌ still lists its 5 pages · q12 ⚠️ two sentences, one `[c1]` | same two open problems after 4 versions. Prompt files from v3 on are kept unchanged in `spikes/prompts/` |
+| 2026-12-03 | grounded_v4, unchanged | **Groq `openai/gpt-oss-120b`** (free), temp 0 | same | q14 ✅ per-sentence `[c2]`, right page, but adds **"Nextcloud is open-source software", which c2 doesn't say** · q03 ✅✅ partial answer: what the docs say (elapsed-time counter) and that no maximum is given · q17 ✅ didn't list anything, but replied "The docs don't explicitly state." (blocked, not a polite decline) · q12 ✅ two sentences, `[c1]` and `[c2]` | **Same prompt, bigger model: both open problems mostly fixed → it was the model, not the wording.** Latency the same on Groq (0.6–0.8 s). Bake-off must check whether the cheap paid models (nano) behave like 20b or 120b |
+
+### Citation check (Day 5, part 2)
+| Date | Method | Test set | Right | Unsupported caught | Notes |
+|---|---|---|---|---|---|
+| 2026-12-04 | NLI `cross-encoder/nli-deberta-v3-xsmall` on the WHOLE chunk | smoke test, chunk 2821 | — | — | the verbatim fact "Community edition is 100% free" → **neutral 0.95**. Short one-line premise → entailment 0.99. Model trained on one-sentence premises |
+| 2026-12-04 | NLI on windows of 1–2 page sentences, max entailment ≥ 0.5, no heading | 10 hand cases (3 chunks) | 9/10 | 4/4 | false alarm on "schedule a **chat** message" (0.06: "chat" only in the heading path); "open-source" caught by 0.004 (0.496) |
+| 2026-12-04 | **same + full heading path in front of every window** | same | **10/10** | **4/4** | "chat message" 0.996; "open-source" 0.20 (wider margin). ~20 ms per NLI call on the M2, ~0.5 s per cited page. `uv run spikes/citation_check.py` |
+
+**Caveats:** 10 cases, written by Claude, and the heading prefix was chosen on the same 10 cases: this is a direction, not a measurement. Next: run it on real answers from the generation runs, with the user's hand labels (the judge-calibration set, CLAUDE.md §6B).
+
+**Findings:**
+- **NLI can't read a whole page.** Feeding it the chunk turns every check into "neutral". Windows of 1–2 sentences + best score fixes it.
+- **The heading path carries meaning.** Pages say "you can schedule it"; only the heading says *what*. Same lesson as chunking (ADR-017): context lives in headings.
+- **The check catches what the prompt can't:** 120b's "Nextcloud is open-source software [c2]" looks cited and correct, but c2 doesn't say it (0.20).
+
 ## Break-it drills (Day 6)
 | Date | Attack / fault | Before | After | Mitigation | Notes |
 |---|---|---|---|---|---|
