@@ -189,7 +189,7 @@ questions:
   - id: q14
     category: direct
     question: "Is Nextcloud free?"
-    answer: "Yes, Nextcloud is free and open-source software, and it is community-supported (peer-to-peer help)."
+    answer: "Yes, Nextcloud is free and it is community-supported (peer-to-peer help)."
     sources:
       - file: data/raw/pdf/v35_admin_manual.pdf
         page: 10
@@ -239,6 +239,6 @@ questions:
     follows: q19
   - id: q21
     category: unanswerable
-    question: "How much is the fee for the entererise premium plan?"
-    answer: "Could not find that in our docs."
+    question: "How much is the fee for the enterprise premium plan?"
+    answer: "The docs mention a premium subscription with 5 years of long-term support, but don't state its price."
     sources: []
