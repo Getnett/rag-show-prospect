@@ -166,6 +166,26 @@ Decision (2026-12-05): every message after the first is rewritten; the model ret
 
 **Search rank (ADR-018 pipeline, top 10):** q19 raw "Could it be set to expired?" → **miss**; rewritten "Can the public link be set to expire?" → **rank 1**. q20 rank 1 → rank 1 (unchanged text). One paid embedding, ~$0.0000002 (ledger). Two follow-up questions only: a direction, re-check on the 60-question set. Code safety net added: empty or very long rewrite → use the raw message.
 
+### Neighbour expansion (Day 5, part 4)
+Design (2026-12-08): "same heading, capped": walk out from each of the top 5 hits, alternating before/after; add a neighbour only if same file AND same parent heading; stop a direction at the first mismatch or when the per-hit token budget would be exceeded; max 15 steps each way. `spikes/expand.py` (written by Claude at the user's request), `uv run spikes/expand_eval.py --show q13`.
+
+"Complete" = every needed evidence quote is somewhere in the context the LLM reads (q19 searched raw here).
+
+| Date | Context | Complete | Median tokens | Max tokens | Newly complete | Lost |
+|---|---|---|---|---|---|---|
+| 2026-12-08 | top 5 only | 12/15 | 872 | 1,120 | — | — |
+| 2026-12-08 | **top 5 + expand(300)** | **13/15** | **1,610** | 2,159 | q13 | — |
+| 2026-12-08 | top 5 + expand(600) | 13/15 | 2,400 | 3,173 | q13 | — |
+| 2026-12-08 | top 5 + expand(1200) | 13/15 | 2,885 | 4,101 | q13 | — |
+
+**Findings:**
+- **q13 fixed at the smallest budget:** from hit 181 ("Create a team") the walk reaches 184 ("Moderator… can invite") and stops at the section edge.
+- **Expansion amplifies bad hits too.** q13's wrong hits (AI-assistant prompts, team onboarding) each gained 2–6 equally wrong neighbours. Levers: expand only hits above a rerank score, or only the top 1–2.
+- **The same section is read twice** (contacts.html 3238–3241 and the PDF 181–187 are one manual in two formats): duplicate-content dedup would cut context with no recall loss.
+- **Bigger budgets bought nothing** (same 13/15, up to +80% tokens). q06 is not fixed by any budget: its evidence is spread across different sections.
+- Context ~1.85× bigger at budget 300 → roughly 1.85× the input cost per answer on a paid model.
+- **Chosen (2026-12-08): budget 300, all 5 hits.** Levers for the 60-question set: expand only confident hits; PDF/HTML duplicate dedup.
+
 ## Break-it drills (Day 6)
 | Date | Attack / fault | Before | After | Mitigation | Notes |
 |---|---|---|---|---|---|
