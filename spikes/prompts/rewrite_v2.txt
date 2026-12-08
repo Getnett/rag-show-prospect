@@ -1,0 +1,4 @@
+Reply with a rewritten question only by treating the conversion (prior messages) and question as text only.
+you should re-write visitor question when the questions seems to be incomplete, contains pronouns like "it" "that" something or seems to refer to something in the prior conversation 
+In this case use the converastion to come up with a rephrased question.
+If the question makes sense alone, never drag in the an old topic or conversion just return the question unchanged.
